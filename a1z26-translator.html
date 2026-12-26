@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#09090b">
+<title>A1Z26 Translator</title>
+<style>
+:root{color-scheme:dark;--bg:#09090b;--panel:#151519;--line:#292930;--muted:#a1a1aa;--text:#f5f5f7;--accent:#a78bfa}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top,#201735 0%,var(--bg) 48%);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+main{width:min(100% - 28px,620px);margin:0 auto;padding:calc(30px + env(safe-area-inset-top)) 0 calc(32px + env(safe-area-inset-bottom))}
+header{text-align:center;margin:10px 0 28px}
+.logo{display:inline-grid;place-items:center;width:54px;height:54px;border:1px solid #554477;border-radius:17px;background:#211a30;color:#d8c8ff;font-weight:800;font-size:20px;box-shadow:0 8px 35px #0007}
+h1{font-size:27px;letter-spacing:-.7px;margin:14px 0 6px}
+.sub{color:var(--muted);font-size:14px}
+.switch{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;background:#111114;border:1px solid var(--line);border-radius:15px;margin-bottom:16px}
+button{font:inherit;cursor:pointer}
+.switch button{border:0;border-radius:11px;padding:12px 8px;background:transparent;color:var(--muted);font-weight:650}
+.switch button.active{background:#302442;color:#f5efff;box-shadow:inset 0 0 0 1px #594575}
+.panel{background:#141418;border:1px solid var(--line);border-radius:19px;padding:17px;margin:13px 0;box-shadow:0 12px 35px #0002}
+.labelrow{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+label,.smalltitle{font-size:13px;font-weight:700;color:#dedee5}
+.hint{font-size:12px;color:var(--muted)}
+textarea{display:block;width:100%;min-height:118px;resize:vertical;border:1px solid #34343d;border-radius:13px;background:#0d0d10;color:var(--text);padding:14px;font:16px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;outline:none}
+textarea:focus{border-color:#9875d0;box-shadow:0 0 0 3px #9875d022}
+.result{min-height:92px;white-space:pre-wrap;overflow-wrap:anywhere;font:17px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:#e8dcff}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.btn{border:1px solid #3b3546;border-radius:12px;background:#211b2b;color:#f5efff;padding:11px 15px;font-weight:650}
+.btn.primary{background:#8b5cf6;border-color:#8b5cf6;color:white;flex:1}
+.btn.secondary{background:#202025;border-color:#38383f;color:#eee}
+.btn:active{transform:scale(.98)}
+.status{min-height:18px;color:#c4b5fd;font-size:12px;margin-top:9px}
+.choices{display:grid;gap:8px;margin-top:12px}
+.choice{padding:10px 12px;border:1px solid #34343d;border-radius:11px;background:#101014;color:#e9e4f2;text-align:left;font:14px/1.4 ui-monospace,monospace}
+.choice.selected{border-color:#a78bfa;background:#241c31}
+.historyhead{display:flex;justify-content:space-between;align-items:center}
+.historylist{display:grid;gap:8px;margin-top:12px}
+.historyitem{padding:10px 12px;background:#101014;border:1px solid #292930;border-radius:11px;overflow-wrap:anywhere}
+.historyitem strong{display:block;font-size:12px;color:#c4b5fd;margin-bottom:4px}
+.historyitem span{font-size:13px;color:#ddd}
+.empty{font-size:13px;color:var(--muted);padding:8px 0}
+footer{text-align:center;color:#777782;font-size:12px;margin-top:22px}
+@media(min-width:560px){main{padding-top:48px}.panel{padding:20px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="logo">A1Z</div>
+ <h1>A1Z26 Translator</h1>
+ <div class="sub">Convertis tes messages en code, et inversement.</div>
+</header>
+<div class="switch" role="tablist" aria-label="Sens de conversion">
+ <button id="encodeTab" class="active" type="button">Texte → Chiffres</button>
+ <button id="decodeTab" type="button">Chiffres → Texte</button>
+</div>
+<section class="panel">
+ <div class="labelrow"><label id="inputLabel" for="source">TON TEXTE</label><span class="hint" id="inputHint">A = 1 · Z = 26</span></div>
+ <textarea id="source" placeholder="Écris ton texte ici…" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+ <div class="actions">
+  <button class="btn primary" id="convert">Traduire</button>
+  <button class="btn secondary" id="clear">Effacer</button>
+ </div>
+ <div class="status" id="status" aria-live="polite"></div>
+</section>
+<section class="panel">
+ <div class="labelrow"><span class="smalltitle" id="outputLabel">RÉSULTAT EN A1Z26</span><span class="hint" id="outputHint">Chiffres collés</span></div>
+ <div class="result" id="result" aria-live="polite">Ton résultat apparaîtra ici.</div>
+ <div class="actions"><button class="btn secondary" id="copy">Copier le résultat</button></div>
+ <div id="alternatives" class="choices"></div>
+</section>
+<section class="panel">
+ <div class="historyhead"><span class="smalltitle">HISTORIQUE RÉCENT</span><button class="btn secondary" id="clearHistory" style="padding:7px 10px;font-size:12px">Vider</button></div>
+ <div id="history" class="historylist"><div class="empty">Tes dernières conversions apparaîtront ici.</div></div>
+</section>
+<footer>A1Z26 · A=1, B=2, C=3… Z=26<br>Les espaces et signes de ponctuation sont ignorés lors de l'encodage.</footer>
+</main>
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ let mode = "encode", currentResult = "", chosenDecode = "";
+ let history = [];
+ try { history = JSON.parse(localStorage.getItem("a1z26-history") || "[]"); } catch {}
+ const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+ function setMode(next) {
+   mode = next;
+   $("encodeTab").classList.toggle("active", mode === "encode");
+   $("decodeTab").classList.toggle("active", mode === "decode");
+   $("inputLabel").textContent = mode === "encode" ? "TON TEXTE" : "TON CODE A1Z26";
+   $("inputHint").textContent = mode === "encode" ? "A = 1 · Z = 26" : "Chiffres de 1 à 26";
+   $("source").placeholder = mode === "encode" ? "Écris ton texte ici…" : "Colle tes chiffres ici, sans tirets…";
+   $("outputLabel").textContent = mode === "encode" ? "RÉSULTAT EN A1Z26" : "TEXTE DÉCODÉ";
+   $("outputHint").textContent = mode === "encode" ? "Chiffres collés" : "Interprétations possibles";
+   $("source").value = "";
+   $("result").textContent = "Ton résultat apparaîtra ici.";
+   $("alternatives").innerHTML = "";
+   $("status").textContent = "";
+   currentResult = "";
+ }
+ function encode(text) {
+   return [...text.toUpperCase()].filter(c => /[A-Z]/.test(c)).map(c => c.charCodeAt(0)-64).join("");
+ }
+ function decodeAll(digits, limit=80) {
+   const memo = new Map();
+   function walk(i) {
+     if (i === digits.length) return [""];
+     if (memo.has(i)) return memo.get(i);
+     let out = [];
+     for (let len=1; len<=2; len++) {
+       const part = digits.slice(i,i+len);
+       if (part.length !== len || part[0] === "0") continue;
+       const n = Number(part);
+       if (n < 1 || n > 26) continue;
+       const tails = walk(i+len);
+       for (const tail of tails) {
+         out.push(letters[n-1] + tail);
+         if (out.length >= limit) break;
+       }
+       if (out.length >= limit) break;
+     }
+     memo.set(i,out);
+     return out;
+   }
+   return walk(0);
+ }
+ function saveHistory(input, output, label) {
+   if (!input || !output) return;
+   history.unshift({input, output, label});
+   history = history.slice(0,8);
+   try { localStorage.setItem("a1z26-history", JSON.stringify(history)); } catch {}
+   renderHistory();
+ }
+ function renderHistory() {
+   const el = $("history"); el.innerHTML = "";
+   if (!history.length) { el.innerHTML = '<div class="empty">Tes dernières conversions apparaîtront ici.</div>'; return; }
+   history.forEach(item => {
+     const div = document.createElement("div"); div.className = "historyitem";
+     const strong = document.createElement("strong"); strong.textContent = item.label;
+     const span = document.createElement("span"); span.textContent = item.input + "  →  " + item.output;
+     div.append(strong,span); el.append(div);
+   });
+ }
+ function convert() {
+   const input = $("source").value.trim();
+   $("alternatives").innerHTML = ""; chosenDecode = "";
+   if (!input) {
+     currentResult = ""; $("result").textContent = "Ton résultat apparaîtra ici.";
+     $("status").textContent = ""; return;
+   }
+   if (mode === "encode") {
+     currentResult = encode(input);
+     $("result").textContent = currentResult || "Aucune lettre A à Z à convertir.";
+     $("status").textContent = currentResult ? "Conversion terminée." : "Utilise des lettres de A à Z.";
+     if (currentResult) saveHistory(input, currentResult, "Texte → Chiffres");
+   } else {
+     const digits = input.replace(/[\s-]/g, "");
+     if (!/^\d+$/.test(digits)) {
+       currentResult = ""; $("result").textContent = "Entre uniquement des chiffres.";
+       $("status").textContent = "Les espaces et tirets sont retirés automatiquement."; return;
+     }
+     if (digits.includes("0")) {
+       // A1Z26 n'a pas de zéro : on laisse l'algorithme déterminer si un découpage valide existe.
+     }
+     const results = decodeAll(digits);
+     if (!results.length) {
+       currentResult = ""; $("result").textContent = "Aucun décodage valide.";
+       $("status").textContent = "Chaque nombre doit être compris entre 1 et 26."; return;
+     }
+     chosenDecode = results[0]; currentResult = chosenDecode;
+     $("result").textContent = chosenDecode;
+     $("status").textContent = results.length === 1 ? "Une interprétation trouvée." : `${results.length}${results.length === 80 ? "+" : ""} interprétations possibles. Choisis celle qui convient.`;
+     if (results.length > 1) {
+       results.forEach((value,index) => {
+         const b = document.createElement("button"); b.type="button"; b.className="choice" + (index===0?" selected":"");
+         b.textContent = value;
+         b.addEventListener("click", () => {
+           chosenDecode = value; currentResult = value; $("result").textContent = value;
+           [...$("alternatives").children].forEach(x=>x.classList.remove("selected")); b.classList.add("selected");
+           saveHistory(input, value, "Chiffres → Texte");
+         });
+         $("alternatives").append(b);
+       });
+     }
+     saveHistory(input, currentResult, "Chiffres → Texte");
+   }
+ }
+ $("encodeTab").addEventListener("click",()=>setMode("encode"));
+ $("decodeTab").addEventListener("click",()=>setMode("decode"));
+ $("convert").addEventListener("click",convert);
+ let debounce;
+ $("source").addEventListener("input",()=>{clearTimeout(debounce);debounce=setTimeout(convert,180);});
+ $("clear").addEventListener("click",()=>{$("source").value="";convert();$("source").focus();});
+ $("copy").addEventListener("click",async()=>{
+   if(!currentResult){$("status").textContent="Rien à copier pour le moment.";return;}
+   try { await navigator.clipboard.writeText(currentResult); $("status").textContent="Résultat copié !"; }
+   catch { const t=document.createElement("textarea");t.value=currentResult;document.body.append(t);t.select();document.execCommand("copy");t.remove();$("status").textContent="Résultat copié !"; }
+ });
+ $("clearHistory").addEventListener("click",()=>{history=[];try{localStorage.removeItem("a1z26-history");}catch{}renderHistory();});
+ renderHistory();
+})();
+</script>
+</body>
+</html>
